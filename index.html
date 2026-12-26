@@ -55,7 +55,7 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .tb-clock{text-align:center;line-height:1.15}
 #h-clock{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 #h-half{font-size:10px;color:#8fa4cc}
-.msg{position:absolute;top:22%;left:50%;transform:translateX(-50%) scale(.9);opacity:0;transition:.25s;
+.msg{position:absolute;top:30%;left:50%;transform:translateX(-50%) scale(.9);opacity:0;transition:.25s;
   font-size:30px;font-weight:900;color:#ffd166;text-shadow:0 4px 18px #000;letter-spacing:1px}
 .msg.on{opacity:1;transform:translateX(-50%) scale(1)}
 .icon-btn{position:absolute;top:max(8px,env(safe-area-inset-top));left:10px;pointer-events:auto;
@@ -65,7 +65,7 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#8fb4ff,#2c5ce0);box-shadow:0 6px 16px rgba(0,0,0,.5);pointer-events:none}
 .actions{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:14px;width:190px;height:170px;pointer-events:none}
-.abtn{position:absolute;pointer-events:auto;width:74px;height:74px;border-radius:50%;border:0;font-size:15px;font-weight:800;
+.abtn{position:absolute;pointer-events:auto;width:74px;height:74px;border-radius:50%;border:0;font-size:17px;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 2px rgba(0,0,0,.5);
   color:#fff;background:linear-gradient(180deg,#2f6bff,#1b47b8);box-shadow:0 5px 0 #12296b;touch-action:none}
 .abtn.down{transform:translateY(3px);box-shadow:0 2px 0 #12296b}
 .abtn.pass{left:112px;bottom:0;background:linear-gradient(180deg,#25c07a,#128a52);box-shadow:0 5px 0 #0a5c37}
@@ -667,7 +667,7 @@ WF.createView = function (container, quality) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0a1020');
   scene.fog = new THREE.Fog('#0a1020', 150, 320);
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 600);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.4, 600);
 
   scene.add(new THREE.HemisphereLight('#bcd6ff', '#20401f', 1.05));
   const sun = new THREE.DirectionalLight('#fff6e0', 2.1);
@@ -828,8 +828,8 @@ WF.createView = function (container, quality) {
       if (!match) return;
       const b = match.ball;
       const portrait = camera.aspect < 0.95;
-      camera.position.set(b.p.x * (portrait ? 0.9 : 0.8), portrait ? 44 : 30, F.W / 2 + (portrait ? 44 : 20));
-      camera.lookAt(b.p.x * 0.9, 1.2, b.p.z * 0.4);
+      camera.position.set(b.p.x * 0.95, portrait ? 30 : 13, b.p.z * 0.35 + (portrait ? 44 : 25));
+      camera.lookAt(b.p.x * 0.98, 1.0, b.p.z * 0.45);
     },
     render(dt) {
       if (!match) { renderer.render(scene, camera); return; }
@@ -860,9 +860,11 @@ WF.createView = function (container, quality) {
         camera.lookAt(gx * 0.9, 1.5, 0);
       } else {
         const portrait = camera.aspect < 0.95;
-        const px = targetX * (portrait ? 0.9 : 0.8), pz = F.W / 2 + (portrait ? 44 : 20), py = portrait ? 44 : 30;
-        camera.position.lerp(new THREE.Vector3(px, py, pz), Math.min(1, dt * 1.8));
-        camera.lookAt(targetX * 0.9, 1.2, targetZ * 0.4);
+        const px = targetX * 0.95, py = portrait ? 30 : 13;
+        const pz = targetZ * 0.35 + (portrait ? 44 : 25);
+        const k = 1 - Math.exp(-dt * 3.2);
+        camera.position.lerp(new THREE.Vector3(px, py, pz), k);
+        camera.lookAt(targetX * 0.98 + b.v.x * 0.1, 1.0, targetZ * 0.45);
       }
       sun.position.set(b.p.x + 40, 90, b.p.z + 50);
       sun.target.position.set(b.p.x, 0, b.p.z); sun.target.updateMatrixWorld();
@@ -1302,6 +1304,7 @@ window.addEventListener('load', () => {
   state.view = WF.createView(document.getElementById('scene'), cfg.quality);
   window.addEventListener('resize', () => state.view.resize());
   UI.hideLoading();
+  if (window.innerHeight > window.innerWidth) setTimeout(() => UI.toast('لف الموبايل بالعرض لأحسن تجربة', 4200), 1200);
   const q = new URLSearchParams(location.search);
   if (q.get('auto') === 'quick') {
     startMatch(makeTeam(+(q.get('h') || 0)), makeTeam(+(q.get('a') || 1)), 'quick');
