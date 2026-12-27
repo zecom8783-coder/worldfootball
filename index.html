@@ -100,6 +100,10 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 @media(max-width:520px){.tb-team{font-size:10.5px;max-width:30%}.tb-team b{font-size:15px}#h-clock{font-size:15px}.topbar{padding:6px 8px}}
 @media(max-width:420px){.actions{width:170px;height:160px}.abtn{width:66px;height:66px}.abtn.shoot{width:76px;height:76px}
   .stick{width:132px;height:132px}.logo{font-size:25px}}
+.scorer{margin:8px 0 12px;font-size:14px;color:#ffd166;font-weight:700;text-align:center}
+.offer{margin:10px 0 14px;padding:10px;border:1px solid #2c4270;border-radius:14px;background:#0d1830}
+.offer-t{font-size:14px;color:#9fb3d9;margin-bottom:8px;text-align:center}
+.offer .big{display:block;width:100%;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1325,7 +1329,12 @@ function leagueScreen() {
   const play = s.querySelector('#l-play');
   if (play) play.addEventListener('click', () => {
     const isHome = mine.home === L.userIdx;
-    startMatch(makeTeam(isHome ? mine.home : mine.away), makeTeam(isHome ? mine.away : mine.home), 'league', (m) => {
+    const boostOf = (idx) => (idx === C.club ? (C.boost || 0) : 0);
+    startMatch(makeTeam(isHome ? mine.home : mine.away, boostOf(isHome ? mine.home : mine.away)), makeTeam(isHome ? mine.away : mine.home, boostOf(isHome ? mine.away : mine.home)), 'league', (m) => {
+      for (const e of (m.events || [])) if (e.kind === 'goal' && !e.own) {
+        const t = m.teams && m.teams[e.team];
+        if (t && t.id === WF.TEAMS[C.club].id && e.scorer) C.scorers[e.scorer] = (C.scorers[e.scorer] || 0) + 1;
+      }
       const hg = isHome ? m.score[0] : m.score[1], ag = isHome ? m.score[1] : m.score[0];
       applyResult(mine, hg, ag); mine.played = true;
       simulateRound(mine.round);
@@ -1371,7 +1380,8 @@ function buildFixtures(ids) {
 }
 function newCareer(userIdx) {
   state.career = {
-    club: userIdx, season: 1, fixtures: buildFixtures(WF.TEAMS.map((t, i) => i)),
+    club: userIdx, season: 1, boost: 0, scorers: {}, offer: null,
+    fixtures: buildFixtures(WF.TEAMS.map((t, i) => i)),
     table: WF.TEAMS.map((t, i) => ({ i, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })),
     history: []
   };
@@ -1381,6 +1391,19 @@ function careerApply(f, hg, ag) {
   const T = state.career.table, H = T[f.home], A = T[f.away];
   H.p++; A.p++; H.gf += hg; H.ga += ag; A.gf += ag; A.ga += hg;
   if (hg > ag) { H.w++; A.l++; H.pts += 3; } else if (hg < ag) { A.w++; H.l++; A.pts += 3; } else { H.d++; A.d++; H.pts++; A.pts++; }
+}
+function makeOffers() {
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const first = ['كريم', 'أحمد', 'محمود', 'زياد', 'طارق', 'يوسف', 'سيف', 'عمر'];
+  const last = ['الشامي', 'فؤاد', 'الديب', 'عبد الله', 'الشريف', 'منصور', 'حسن', 'سالم'];
+  const mk = (pos) => ({ name: rnd(first) + ' ' + rnd(last), pos, ovr: 78 + Math.floor(Math.random() * 8), add: pos === 'مهاجم' ? 4 : 3 });
+  return [mk('مهاجم'), mk(Math.random() < 0.5 ? 'جناح' : 'مدافع')];
+}
+function topScorerLine(C) {
+  const sc = C.scorers || {};
+  const best = Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0];
+  if (!best) return '';
+  return '<div class="scorer">هدّاف الفريق: ' + best + ' — ' + sc[best] + ' هدف</div>';
 }
 function careerScreen() {
   const C = state.career || loadCareer();
@@ -1394,13 +1417,21 @@ function careerScreen() {
   const s = UI.showScreen('<div class="panel wide"><h2>المسيرة — ' + WF.TEAMS[C.club].ar + ' — موسم ' + C.season + '</h2>' +
     '<table class="tbl"><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>+/-</th><th>ن</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     (mine && !done ? '<button class="play" id="c-play">العب الجولة ' + mine.round + ' ▶</button>' : '') +
+    topScorerLine(C) +
     (done ? '<div class="champ">' + (pos === 1 ? '🏆 بطل الدوري!' : 'أنهيت الموسم في المركز ' + pos) + '</div>' +
-      '<button class="play" id="c-next">ابدأ موسم ' + (C.season + 1) + ' ▶</button>' : '') +
+      (C.offer ? '<div class="offer"><div class="offer-t">صفقة الموسم — اختار واحد</div>' +
+        C.offer.map((o, k) => '<button class="big" data-sign="' + k + '">' + o.name + ' — ' + o.pos + ' (' + o.ovr + ')</button>').join('') + '</div>' : '') +
+      (C.offer ? '' : '<button class="play" id="c-next">ابدأ موسم ' + (C.season + 1) + ' ▶</button>') : '') +
     '<button class="big ghost" data-go="menu">القائمة</button></div>');
   const play = s.querySelector('#c-play');
   if (play) play.addEventListener('click', () => {
     const isHome = mine.home === C.club;
-    startMatch(makeTeam(isHome ? mine.home : mine.away), makeTeam(isHome ? mine.away : mine.home), 'league', (m) => {
+    const boostOf = (idx) => (idx === C.club ? (C.boost || 0) : 0);
+    startMatch(makeTeam(isHome ? mine.home : mine.away, boostOf(isHome ? mine.home : mine.away)), makeTeam(isHome ? mine.away : mine.home, boostOf(isHome ? mine.away : mine.home)), 'league', (m) => {
+      for (const e of (m.events || [])) if (e.kind === 'goal' && !e.own) {
+        const t = m.teams && m.teams[e.team];
+        if (t && t.id === WF.TEAMS[C.club].id && e.scorer) C.scorers[e.scorer] = (C.scorers[e.scorer] || 0) + 1;
+      }
       const hg = isHome ? m.score[0] : m.score[1], ag = isHome ? m.score[1] : m.score[0];
       careerApply(mine, hg, ag); mine.played = true;
       for (const f of C.fixtures) if (f.round === mine.round && !f.played) {
@@ -1410,9 +1441,16 @@ function careerScreen() {
       if (C.fixtures.every(f => f.played)) {
         const t2 = C.table.slice().sort((a, b) => b.pts - a.pts);
         C.history.push({ season: C.season, pos: t2.findIndex(r => r.i === C.club) + 1 });
+        C.offer = makeOffers();
       }
       saveCareer(); setTimeout(careerScreen, 60);
     });
+  });
+  for (const b of s.querySelectorAll('[data-sign]')) b.addEventListener('click', () => {
+    const o = C.offer && C.offer[Number(b.getAttribute('data-sign'))];
+    if (!o) return;
+    C.boost = (C.boost || 0) + o.add; C.signings = (C.signings || []).concat([{ season: C.season, name: o.name, pos: o.pos }]);
+    C.offer = null; saveCareer(); careerScreen();
   });
   const next = s.querySelector('#c-next');
   if (next) next.addEventListener('click', () => {
@@ -1502,7 +1540,7 @@ window.addEventListener('load', () => {
   }
   else if (q.get('auto') === 'tour') { go('tournament'); newTournament(0); }
   else if (q.get('auto') === 'league') { go('league'); newLeague(0); }
-  else if (q.get('auto') === 'career') { go('career'); newCareer(0); }
+  else if (q.get('auto') === 'career') { go('career'); newCareer(q.get('club') ? Number(q.get('club')) : 0); }
   else if (q.get('auto') === 'playnow') { go('playnow'); }
   else if (q.get('auto') === 'result') { startMatch(makeTeam(0), makeTeam(1), 'quick'); state.match.score=[2,1]; state.match.over=true; state.match.clock=90; endMatch(); }
   else go('menu');
