@@ -1144,15 +1144,18 @@ const saveCfg = (c) => localStorage.setItem('wf2027.cfg', JSON.stringify(c));
 
 /* ---------- audio ---------- */
 let actx = null;
-function audio() { if (!actx && window.AudioContext) actx = new AudioContext(); return actx; }
+function audio() { try { if (!actx && window.AudioContext) actx = new AudioContext(); } catch (e) { actx = null; } return actx; }
 function tone(freq, dur, type, gain, slide) {
-  if (!cfg.sound) return; const a = audio(); if (!a) return;
+  if (!cfg.sound) return;
+  try {
+  const a = audio(); if (!a || a.state === 'suspended') return;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type || 'sine'; o.frequency.value = freq;
   if (slide) o.frequency.exponentialRampToValueAtTime(slide, a.currentTime + dur);
   g.gain.value = gain == null ? 0.12 : gain;
   g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
   o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur + 0.02);
+  } catch (e) { /* audio is never allowed to break the match */ }
 }
 const sfx = {
   kick() { tone(180, 0.09, 'triangle', 0.18, 90); },
@@ -1188,9 +1191,9 @@ function startMatch(home, away, mode, onEnd) {
   state.match = WF.createMatch({ home, away, halfSeconds: cfg.halfSeconds, userPlay: true, golden: mode === 'knockout' });
   state.view.bindMatch(state.match);
   state.mode = mode; state.onEnd = onEnd || null; state.paused = false;
+  state.screen = 'match';
   UI.hideScreen(); UI.showHud(true);
   $('#btn-pause').classList.remove('hidden');
-  state.screen = 'match';
   sfx.whistle();
 }
 const $ = (s) => document.querySelector(s);
@@ -1420,6 +1423,8 @@ function loop(t) {
 }
 
 /* ---------- boot ---------- */
+window.__wf = state;
+window.addEventListener('pointerdown', () => { const a = audio(); if (a && a.state === 'suspended') a.resume().catch(() => {}); }, { once: true });
 window.addEventListener('load', () => {
   UI.init(document.getElementById('app'), {
     input,
