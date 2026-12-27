@@ -62,8 +62,11 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .tb-clock{text-align:center;line-height:1.15}
 #h-clock{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 #h-half{font-size:10px;color:#8fa4cc}
-.msg{position:absolute;top:30%;left:50%;transform:translateX(-50%) scale(.9);opacity:0;transition:.25s;
-  font-size:30px;font-weight:900;color:#ffd166;text-shadow:0 4px 18px #000;letter-spacing:1px}
+.msg{position:absolute;top:28%;left:50%;transform:translateX(-50%) scale(.86);opacity:0;transition:.22s;
+  font-size:26px;font-weight:900;color:#ffd166;text-shadow:0 4px 18px #000;letter-spacing:1px;
+  background:rgba(8,13,26,.88);border:1px solid #2f4776;border-radius:16px;padding:10px 20px;max-width:86vw;text-align:center}
+@keyframes bump{0%{transform:scale(1)}45%{transform:scale(1.22)}100%{transform:scale(1)}}
+.tb-team b.bump{animation:bump .55s ease;color:#fff}
 .msg.on{opacity:1;transform:translateX(-50%) scale(1)}
 .icon-btn{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);left:10px;pointer-events:auto;
   width:42px;height:42px;border-radius:12px;border:1px solid #23345c;background:rgba(8,13,26,.85);color:#dbe6ff;font-size:17px}
@@ -1159,6 +1162,16 @@ WF.UI = {
     $('#a-score').textContent = m.score[1];
     $('#h-clock').textContent = clockText;
     $('#h-half').textContent = halfText;
+    if (m.score) {
+      const key = m.score[0] + ':' + m.score[1];
+      if (this._lastScore && this._lastScore !== key) {
+        for (const el of document.querySelectorAll('.tb-team b')) {
+          el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+          setTimeout(() => el.classList.remove('bump'), 600);
+        }
+      }
+      this._lastScore = key;
+    }
     const msg = $('#h-msg');
     if (m.message) { msg.textContent = m.message; msg.classList.add('on'); }
     else msg.classList.remove('on');
@@ -1202,8 +1215,14 @@ WF.UI = {
 const WF = window.WF, UI = WF.UI;
 const input = { mx: 0, mz: 0, pass: false, shoot: false, slide: false, switch: false, sprint: false };
 const state = { screen: 'menu', match: null, view: null, paused: false, last: 0, mode: null, tour: null, league: null, onEnd: null };
-const cfg = Object.assign({ halfSeconds: 150, difficulty: 'normal', quality: 'medium', sound: true }, JSON.parse(localStorage.getItem('wf2027.cfg') || '{}'));
-const saveCfg = (c) => localStorage.setItem('wf2027.cfg', JSON.stringify(c));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let cfgSeed = {}; try { cfgSeed = JSON.parse(store.get('wf2027.cfg') || '{}'); } catch (e) { cfgSeed = {}; }
+const cfg = Object.assign({ halfSeconds: 150, difficulty: 'normal', quality: 'medium', sound: true }, cfgSeed);
+const saveCfg = (c) => store.set('wf2027.cfg', JSON.stringify(c));
 
 /* ---------- audio ---------- */
 let actx = null;
@@ -1304,7 +1323,7 @@ function tourScreen() {
 }
 
 /* ---------- league ---------- */
-function loadLeague() { try { return JSON.parse(localStorage.getItem('wf2027.league') || 'null'); } catch (e) { return null; } }
+function loadLeague() { try { return JSON.parse(store.get('wf2027.league') || 'null'); } catch (e) { return null; } }
 function newLeague(userIdx) {
   const ids = WF.TEAMS.map((t, i) => i);
   const fixtures = [];
@@ -1314,7 +1333,7 @@ function newLeague(userIdx) {
     ids.splice(1, 0, ids.pop());
   }
   state.league = { userIdx, fixtures, table: WF.TEAMS.map((t, i) => ({ i, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })) };
-  localStorage.setItem('wf2027.league', JSON.stringify(state.league));
+  store.set('wf2027.league', JSON.stringify(state.league));
   leagueScreen();
 }
 function leagueScreen() {
@@ -1344,16 +1363,16 @@ function leagueScreen() {
       const hg = isHome ? m.score[0] : m.score[1], ag = isHome ? m.score[1] : m.score[0];
       applyResult(mine, hg, ag); mine.played = true;
       simulateRound(mine.round);
-      localStorage.setItem('wf2027.league', JSON.stringify(L));
+      store.set('wf2027.league', JSON.stringify(L));
       setTimeout(leagueScreen, 60);
     });
   });
   s.querySelector('#l-sim').addEventListener('click', () => {
     if (mine) { const [a, b] = simScore(rating(WF.TEAMS[mine.home]), rating(WF.TEAMS[mine.away])); applyResult(mine, a, b); mine.played = true; }
     simulateRound(mine ? mine.round : 1);
-    localStorage.setItem('wf2027.league', JSON.stringify(L)); leagueScreen();
+    store.set('wf2027.league', JSON.stringify(L)); leagueScreen();
   });
-  s.querySelector('#l-new').addEventListener('click', () => { localStorage.removeItem('wf2027.league'); state.league = null; go('teamselect-league'); });
+  s.querySelector('#l-new').addEventListener('click', () => { store.del('wf2027.league'); state.league = null; go('teamselect-league'); });
   s.querySelector('[data-go]').addEventListener('click', () => go('menu'));
 
   function applyResult(f, hg, ag) {
@@ -1370,8 +1389,8 @@ function leagueScreen() {
 }
 
 /* ---------- career ---------- */
-function loadCareer() { try { return JSON.parse(localStorage.getItem('wf2027.career') || 'null'); } catch (e) { return null; } }
-function saveCareer() { localStorage.setItem('wf2027.career', JSON.stringify(state.career)); }
+function loadCareer() { try { return JSON.parse(store.get('wf2027.career') || 'null'); } catch (e) { return null; } }
+function saveCareer() { store.set('wf2027.career', JSON.stringify(state.career)); }
 function buildFixtures(ids) {
   const arr = ids.slice();
   const fixtures = [];
@@ -1477,16 +1496,16 @@ function go(screen) {
   else if (screen === 'settings') UI.settings(cfg, saveCfg);
   else if (screen === 'quick') UI.teamSelect('اختار فريقك', (i) => UI.teamSelect('اختار الخصم', (j) => {
       if (i === j) j = (j + 1) % WF.TEAMS.length;
-      localStorage.setItem('wf2027.last', JSON.stringify([i, j]));
+      store.set('wf2027.last', JSON.stringify([i, j]));
       startMatch(makeTeam(i), makeTeam(j), 'quick');
     }));
   else if (screen === 'tournament') UI.teamSelect('اختار فريقك في البطولة', (i) => newTournament(i));
   else if (screen === 'playnow') {
-    let last = null; try { last = JSON.parse(localStorage.getItem('wf2027.last') || 'null'); } catch (e) {}
+    let last = null; try { last = JSON.parse(store.get('wf2027.last') || 'null'); } catch (e) {}
     const h = last ? last[0] : Math.floor(Math.random() * WF.TEAMS.length);
     let a = last ? last[1] : Math.floor(Math.random() * WF.TEAMS.length);
     if (a === h) a = (a + 1) % WF.TEAMS.length;
-    localStorage.setItem('wf2027.last', JSON.stringify([h, a]));
+    store.set('wf2027.last', JSON.stringify([h, a]));
     startMatch(makeTeam(h), makeTeam(a), 'quick');
   }
   else if (screen === 'career') { const C = loadCareer(); if (C) { state.career = C; careerScreen(); } else UI.teamSelect('اختار فريقك في المسيرة', (i) => newCareer(i)); }
