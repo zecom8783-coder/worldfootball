@@ -77,7 +77,8 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .celebrate .cmid{font-size:32px;font-weight:900;color:#ffd166;letter-spacing:1px;text-shadow:0 5px 20px rgba(0,0,0,.85);animation:cpop .5s cubic-bezier(.2,1.7,.45,1)}
 @media (max-width:520px){.celebrate .cmid{font-size:24px}}
 .celebrate .cscore{display:flex;direction:ltr;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800;color:#e8f0ff;margin-top:8px;text-shadow:0 2px 10px #000}
-.celebrate .cscore em{font-style:normal;color:#ffd166;font-size:22px;margin:0 6px}
+.celebrate .cscore em{font-style:normal;color:#ffd166;font-size:20px;margin:0 2px}
+.celebrate .cscore b{color:#ffd166;font-size:22px;font-variant-numeric:tabular-nums}
 .celebrate .cstats{margin-top:10px;width:min(78vw,380px);background:rgba(8,13,26,.78);border:1px solid #2f4776;border-radius:14px;padding:6px 12px}
 .rgrid{display:block}
 .glist-wrap{margin:2px 0 12px}
@@ -112,7 +113,8 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .abtn.slide{left:118px;bottom:86px;width:62px;height:62px;font-size:13px;background:linear-gradient(180deg,#8e6bff,#4b2fbf);box-shadow:0 5px 0 #2c1a75}
 .abtn.small{left:20px;bottom:96px;width:60px;height:60px;font-size:13px;background:linear-gradient(180deg,#39466b,#222b46);box-shadow:0 5px 0 #131a2c}
 .final{display:flex;direction:ltr;align-items:center;justify-content:center;gap:14px;font-size:15px;margin-bottom:14px}
-.final em{font-size:30px;font-style:normal;font-weight:900;color:#ffd166}
+.final em{font-size:24px;font-style:normal;font-weight:900;color:#ffd166}
+.final b{font-size:30px;font-weight:900;color:#ffd166;font-variant-numeric:tabular-nums}
 .stats{margin:10px 0 16px}
 .srow{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid #1c2740;font-size:14px}
 .srow span{color:#8fa4cc}
@@ -493,7 +495,8 @@ WF.createMatch = function (opts) {
   }
 
   function playerMove(pl, tx, tz, dt, sprint) {
-    const maxS = (sprint ? 7.9 : 5.6) * (pl.ovr ? 0.85 + pl.ovr / 400 : 1) * (pl.stamina > 30 ? 1 : 0.85);
+    let maxS = (sprint ? 7.9 : 5.6) * (pl.ovr ? 0.85 + pl.ovr / 400 : 1) * (pl.stamina > 30 ? 1 : 0.85);
+    if (m.ball.owner === pl.id) maxS *= 0.88;   // carrying the ball is slower than running without it
     const dx = tx - pl.p.x, dz = tz - pl.p.z, d = len(dx, dz);
     if (d < 0.15) { pl.v.x *= 0.7; pl.v.z *= 0.7; }
     else {
@@ -564,13 +567,17 @@ WF.createMatch = function (opts) {
     const owner = b.owner >= 0 ? m.players[b.owner] : null;
     const attacking = owner ? owner.team === teamIdx : (b.lastTouch >= 0 ? m.players[b.lastTouch].team === teamIdx : false);
     const dir = teamIdx === 0 ? 1 : -1;
-    const field = teamPlayers.filter(p => !p.keeper && !(m.user.enabled && m.user.team === teamIdx && p.id === m.user.index));
+    const field = teamPlayers.filter(p => !p.keeper && !(m.user.enabled && !m.user.idle && m.user.team === teamIdx && p.id === m.user.index));
     // sort by distance to ball
     field.sort((a, c) => dist(a.p, b.p) - dist(c.p, b.p));
     const chaser = field[0], support = field[1];
+    // when the opponent has the ball, two players press: one on the carrier, one covering the road to goal
+    const pressing = !!(owner && owner.team !== teamIdx);
+    const presser = pressing ? field[0] : null;
+    const cover = pressing ? field[1] : null;
     for (const pl of teamPlayers) {
       if (pl.keeper) { keeperAI(pl, dt); continue; }
-      if (m.user.enabled && m.user.team === teamIdx && pl.id === m.user.index) continue;
+      if (m.user.enabled && !m.user.idle && m.user.team === teamIdx && pl.id === m.user.index) continue;
       const f = formationPos(pl);
       const ballPush = clamp(b.p.x / HALF_L, -1, 1);
       let tx = f.x + (attacking ? ballPush * 9 * dir : ballPush * 5 * dir);
@@ -579,6 +586,12 @@ WF.createMatch = function (opts) {
       let sprint = false;
       if (pl === chaser) { tx = b.p.x + b.v.x * 0.25; tz = b.p.z + b.v.z * 0.25; sprint = true; }
       else if (pl === support) { tx = lerp(f.x, b.p.x, 0.35); tz = lerp(f.z, b.p.z, 0.45); sprint = true; }
+      if (pl === cover && owner) {
+        const ownGx = -HALF_L * dir;
+        tx = lerp(owner.p.x + owner.v.x * 0.3, ownGx, 0.32);
+        tz = lerp(owner.p.z + owner.v.z * 0.3, 0, 0.32);
+        sprint = true;
+      }
       playerMove(pl, tx, tz, dt, sprint);
       // ball carrier decisions
       if (owner === pl) {
@@ -600,7 +613,7 @@ WF.createMatch = function (opts) {
   }
 
   function userControl(dt, input) {
-    if (!m.user.enabled) return;
+    if (!m.user.enabled || m.user.idle) return;
     const pl = m.players[m.user.index]; if (!pl) return;
     const b = m.ball;
     if (!m.user.btn) m.user.btn = { pass: 0, shoot: 0 };
@@ -682,7 +695,12 @@ WF.createMatch = function (opts) {
           }
         }
       }
-      if (m.user.enabled) { updateUserSelection(); userControl(dt, input); }
+      if (m.user.enabled) {
+        const mag = Math.abs(input.mx || 0) + Math.abs(input.mz || 0);
+        m.user.idleT = (mag > 0.06 || input.pass || input.shoot || input.slide || input.tackle || input.switch) ? 0 : (m.user.idleT || 0) + dt;
+        m.user.idle = m.user.idleT > 1.2;
+        updateUserSelection(); userControl(dt, input);
+      }
       aiTeam(0, dt); aiTeam(1, dt);
       handleBallOwner(dt);
       physics(dt);
@@ -1255,7 +1273,7 @@ WF.UI = {
           '<span class="gte" style="background:' + m.teams[e.team].c1 + ';border-color:' + m.teams[e.team].c3 + '"></span></div>').join('') + '</div>'
       : '<p class="center dim">مفيش أهداف</p>';
     const s = this.showScreen('<div class="panel"><h2>' + head + '</h2>' +
-      '<div class="final"><span>' + m.teams[1].ar + '</span><em>' + m.score[0] + ' - ' + m.score[1] + '</em><span>' + m.teams[0].ar + '</span></div>' +
+      '<div class="final"><span>' + m.teams[1].ar + '</span><b>' + m.score[1] + '</b><em>-</em><b>' + m.score[0] + '</b><span>' + m.teams[0].ar + '</span></div>' +
       '<div class="rgrid"><div class="glist-wrap"><h3 class="sub">الأهداف</h3>' + goalHtml + '</div>' +
       '<div class="stats">' +
         row('الاستحواذ', Math.round(st[0].poss / tot * 100) + '%', Math.round(st[1].poss / tot * 100) + '%') +
@@ -1298,7 +1316,7 @@ WF.UI = {
     const st = m.stats, tot = (st[0].poss + st[1].poss) || 1;
     const row = (k, a, b) => '<div class="srow"><b>' + a + '</b><span>' + k + '</span><b>' + b + '</b></div>';
     box.innerHTML = '<div class="cmid">نهاية الشوط الأول</div>' +
-      '<div class="cscore"><span>' + m.teams[1].ar + '</span><em>' + m.score[0] + ' - ' + m.score[1] + '</em><span>' + m.teams[0].ar + '</span></div>' +
+      '<div class="cscore"><span>' + m.teams[1].ar + '</span><b>' + m.score[1] + '</b><em>-</em><b>' + m.score[0] + '</b><span>' + m.teams[0].ar + '</span></div>' +
       '<div class="cstats">' +
         row('الاستحواذ', Math.round(st[0].poss / tot * 100) + '%', Math.round(st[1].poss / tot * 100) + '%') +
         row('التسديدات', st[0].shots, st[1].shots) +
