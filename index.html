@@ -55,12 +55,12 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
   border-radius:14px;padding:7px 12px;width:min(93vw,430px);justify-content:space-between;direction:rtl;gap:6px}
 .tb-badge{display:inline-flex;width:16px;height:16px;flex:0 0 16px;opacity:.95}
 .tb-badge svg{width:16px;height:16px;display:block}
+.topbar{direction:ltr}
 .tb-team{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;letter-spacing:.2px;flex:1 1 0;min-width:86px;white-space:nowrap;overflow:hidden}
 .tb-team span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tb-team b{flex:0 0 auto}
 .tb-clock{flex:0 0 auto}
 .tb-team b{font-size:18px;color:#ffd166}
-.tb-team.away{flex-direction:row-reverse}
 .tb-clock{text-align:center;line-height:1.15}
 #h-clock{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 #h-half{font-size:10px;color:#8fa4cc}
@@ -76,26 +76,12 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .celebrate.on{opacity:1}
 .celebrate .cmid{font-size:32px;font-weight:900;color:#ffd166;letter-spacing:1px;text-shadow:0 5px 20px rgba(0,0,0,.85);animation:cpop .5s cubic-bezier(.2,1.7,.45,1)}
 @media (max-width:520px){.celebrate .cmid{font-size:24px}}
-.celebrate .cscore{font-size:16px;font-weight:800;color:#e8f0ff;margin-top:8px;text-shadow:0 2px 10px #000}
+.celebrate .cscore{display:flex;direction:ltr;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800;color:#e8f0ff;margin-top:8px;text-shadow:0 2px 10px #000}
 .celebrate .cscore em{font-style:normal;color:#ffd166;font-size:22px;margin:0 6px}
 .celebrate .cstats{margin-top:10px;width:min(78vw,380px);background:rgba(8,13,26,.78);border:1px solid #2f4776;border-radius:14px;padding:6px 12px}
 .rgrid{display:block}
 .glist-wrap{margin:2px 0 12px}
-@media (max-height:520px){
-  .panel{padding:10px 12px;max-height:calc(100vh - 16px);overflow:auto}
-  .panel h2{font-size:15px;margin:0 0 6px}
-  .final{margin-bottom:6px;font-size:13px}
-  .final em{font-size:22px}
-  .glist-wrap{margin:0 0 6px}
-  .rgrid{display:flex;gap:10px;align-items:flex-start}
-  .rgrid>*{flex:1 1 0;min-width:0}
-  .glist{max-height:70px}
-  .grow{padding:3px 8px;font-size:11px}
-  .gmin{min-width:30px}
-  .srow{padding:2px 0;font-size:11.5px}
-  .stats{margin-bottom:6px}
-  .sub{font-size:11px;margin:0 0 4px}
-  .panel .big{padding:7px 12px;font-size:13px;margin-top:4px}
+
 }
 .sub{font-size:13px;color:#8fa4cc;margin:0 0 6px;font-weight:700;text-align:center}
 .glist{display:flex;flex-direction:column;gap:6px;max-height:132px;overflow:auto}
@@ -125,7 +111,7 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .abtn.shoot{left:20px;bottom:0;width:84px;height:84px;background:linear-gradient(180deg,#ff6b5b,#c0261a);box-shadow:0 5px 0 #7d120a}
 .abtn.slide{left:118px;bottom:86px;width:62px;height:62px;font-size:13px;background:linear-gradient(180deg,#8e6bff,#4b2fbf);box-shadow:0 5px 0 #2c1a75}
 .abtn.small{left:20px;bottom:96px;width:60px;height:60px;font-size:13px;background:linear-gradient(180deg,#39466b,#222b46);box-shadow:0 5px 0 #131a2c}
-.final{display:flex;align-items:center;justify-content:center;gap:14px;font-size:15px;margin-bottom:14px}
+.final{display:flex;direction:ltr;align-items:center;justify-content:center;gap:14px;font-size:15px;margin-bottom:14px}
 .final em{font-size:30px;font-style:normal;font-weight:900;color:#ffd166}
 .stats{margin:10px 0 16px}
 .srow{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid #1c2740;font-size:14px}
@@ -156,6 +142,22 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .tbl-c th:first-child,.tbl-c td:first-child{width:16px;color:#7d90b8}
 .tbl-c .tn{width:70px}
 .tbl-c th:nth-child(2),.tbl-c td:nth-child(2){width:70px}
+@media (max-height:520px){
+  .panel{padding:8px 10px;max-height:calc(100vh - 12px);overflow:hidden}
+  #screen{overflow:hidden}
+  .panel h2{font-size:14px;margin:0 0 4px}
+  .final{margin-bottom:4px;font-size:12.5px}
+  .final em{font-size:20px}
+  .glist-wrap{margin:0 0 6px}
+  .rgrid{display:flex;gap:10px;align-items:flex-start}
+  .rgrid>*{flex:1 1 0;min-width:0}
+  .glist{max-height:62px;gap:4px}
+  .grow{padding:2px 8px;font-size:10.5px}
+  .gmin{min-width:28px}
+  .srow{padding:1px 0;font-size:11px}
+  .stats{margin-bottom:4px}
+  .sub{font-size:10.5px;margin:0 0 3px}
+  .panel .big{padding:6px 12px;font-size:12.5px;margin-top:3px}
 </style>
 </head>
 <body>
@@ -278,6 +280,8 @@ WF.createMatch = function (opts) {
   function goal(scorerTeam) {
     m.score[scorerTeam]++;
     const scorer = m.ball.lastTouch >= 0 ? m.players[m.ball.lastTouch] : null;
+    // a goal always implies at least one shot by the scoring side
+    if (!(m.lastShot && m.lastShot.team === scorerTeam && m.clock - m.lastShot.t < 6)) m.stats[scorerTeam].shots++;
     event('goal', { team: scorerTeam, scorer: scorer ? scorer.name : '', own: scorer ? scorer.team !== scorerTeam : false });
     m.message = 'هدف! ' + (scorer ? scorer.name : '');
     setPhase('goal', 0); m.running = false;
@@ -339,6 +343,14 @@ WF.createMatch = function (opts) {
     b.p.x = pl.p.x + (dirX / n) * 0.5; b.p.z = pl.p.z + (dirZ / n) * 0.5; b.p.y = 0.16;
     b.owner = -1; b.lastTouch = pl.id; pl.cool = 0.35; pl.ballAng = null;
     m.lastPass = { from: pl.id, team: pl.team, x: b.p.x, z: b.p.z, t: m.clock, offsides: computeOffsides(pl) };
+    // a kick aimed at the goal from range counts as a shot, whether or not it was a "shoot" decision
+    const gx = HALF_L * pl.dir, dx = gx - b.p.x, dz = 0 - b.p.z, gd = len(dx, dz) || 1;
+    const cosang = ((dirX / n) * (dx / gd) + (dirZ / n) * (dz / gd));
+    if (gd < 35 && speed > 12 && cosang > 0.70) {
+      m.stats[pl.team].shots++;
+      m.lastShot = { team: pl.team, t: m.clock };
+      if (Math.abs(b.p.z) < F.GOAL_W / 2 + 1.5) m.stats[pl.team].on++;
+    }
     event('kick', { id: pl.id, speed });
   }
 
@@ -388,7 +400,6 @@ WF.createMatch = function (opts) {
     const sp = clamp(20 + power * 9 + (pl.shot ? (pl.shot - 75) * 0.06 : 0), 18, 32);
     const lift = clamp(1.2 + d * 0.022, 1.0, 3.6) * (0.55 + rng() * 0.6);
     kickBall(pl, Math.cos(ang), Math.sin(ang), sp, lift);
-    m.stats[pl.team].shots++;
   }
 
   function tackle(pl) {
@@ -1063,9 +1074,9 @@ WF.UI = {
     root.innerHTML =
       '<div id="scene"></div>' +
       '<div id="hud" class="hidden">' +
-        '<div class="topbar"><div class="tb-team"><span class="tb-badge" id="h-badge"></span><span id="h-name"></span><b id="h-score">0</b></div>' +
+        '<div class="topbar" dir="ltr"><div class="tb-team away"><span class="tb-badge" id="a-badge"></span><span id="a-name"></span><b id="a-score">0</b></div>' +
         '<div class="tb-clock"><span id="h-clock">00:00</span><span id="h-half">الشوط الأول</span></div>' +
-        '<div class="tb-team away"><b id="a-score">0</b><span id="a-name"></span><span class="tb-badge" id="a-badge"></span></div></div>' +
+        '<div class="tb-team home"><b id="h-score">0</b><span id="h-name"></span><span class="tb-badge" id="h-badge"></span></div></div>' +
         '<div id="h-msg" class="msg"></div>' +
         '<button id="btn-pause" class="icon-btn">⏸</button>' +
         '<div id="stick" class="stick"><div id="knob" class="knob"></div></div>' +
@@ -1244,7 +1255,7 @@ WF.UI = {
           '<span class="gte" style="background:' + m.teams[e.team].c1 + ';border-color:' + m.teams[e.team].c3 + '"></span></div>').join('') + '</div>'
       : '<p class="center dim">مفيش أهداف</p>';
     const s = this.showScreen('<div class="panel"><h2>' + head + '</h2>' +
-      '<div class="final"><span>' + m.teams[0].ar + '</span><em>' + m.score[0] + ' - ' + m.score[1] + '</em><span>' + m.teams[1].ar + '</span></div>' +
+      '<div class="final"><span>' + m.teams[1].ar + '</span><em>' + m.score[0] + ' - ' + m.score[1] + '</em><span>' + m.teams[0].ar + '</span></div>' +
       '<div class="rgrid"><div class="glist-wrap"><h3 class="sub">الأهداف</h3>' + goalHtml + '</div>' +
       '<div class="stats">' +
         row('الاستحواذ', Math.round(st[0].poss / tot * 100) + '%', Math.round(st[1].poss / tot * 100) + '%') +
@@ -1287,7 +1298,7 @@ WF.UI = {
     const st = m.stats, tot = (st[0].poss + st[1].poss) || 1;
     const row = (k, a, b) => '<div class="srow"><b>' + a + '</b><span>' + k + '</span><b>' + b + '</b></div>';
     box.innerHTML = '<div class="cmid">نهاية الشوط الأول</div>' +
-      '<div class="cscore">' + m.teams[0].ar + ' <em>' + m.score[0] + ' - ' + m.score[1] + '</em> ' + m.teams[1].ar + '</div>' +
+      '<div class="cscore"><span>' + m.teams[1].ar + '</span><em>' + m.score[0] + ' - ' + m.score[1] + '</em><span>' + m.teams[0].ar + '</span></div>' +
       '<div class="cstats">' +
         row('الاستحواذ', Math.round(st[0].poss / tot * 100) + '%', Math.round(st[1].poss / tot * 100) + '%') +
         row('التسديدات', st[0].shots, st[1].shots) +
