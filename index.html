@@ -223,7 +223,7 @@ WF.createMatch = function (opts) {
     m.score[scorerTeam]++;
     const scorer = m.ball.lastTouch >= 0 ? m.players[m.ball.lastTouch] : null;
     event('goal', { team: scorerTeam, scorer: scorer ? scorer.name : '', own: scorer ? scorer.team !== scorerTeam : false });
-    m.message = 'هدف!';
+    m.message = 'هدف! ' + (scorer ? scorer.name : '');
     setPhase('goal', 0); m.running = false;
   }
 
@@ -565,7 +565,7 @@ WF.createMatch = function (opts) {
     if (m.phase === 'play') {
       m.clock += dt;
       if (m.clock >= m.halfSeconds * m.half) {
-        if (m.half === 1) { m.half = 2; m.message = 'بداية الشوط الثاني'; setPhase('kickoff', 1.6); resetPositions(1); return; }
+        if (m.half === 1) { m.half = 2; m.message = 'نهاية الشوط الأول ' + m.score[0] + ' - ' + m.score[1]; setPhase('kickoff', 1.6); resetPositions(1); return; }
         if (m.golden && m.score[0] === m.score[1]) { m.message = 'وقت إضافي — الهدف الذهبي'; m.halfSeconds += 60; m.half = 2; setPhase('kickoff', 1.4); resetPositions(0); return; }
         m.over = true; m.message = 'نهاية المباراة'; event('fulltime', { score: m.score.slice() }); return;
       }
@@ -820,6 +820,20 @@ WF.createView = function (container, quality) {
     return g;
   }
 
+  const labelCanvas = document.createElement('canvas'); labelCanvas.width = 256; labelCanvas.height = 64;
+  const labelTex = new THREE.CanvasTexture(labelCanvas);
+  const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false }));
+  labelSprite.scale.set(4.2, 1.05, 1); labelSprite.visible = false; scene.add(labelSprite);
+  let labelFor = -1;
+  function setLabel(text) {
+    const g = labelCanvas.getContext('2d');
+    g.clearRect(0, 0, 256, 64);
+    g.fillStyle = 'rgba(8,13,26,0.72)';
+    g.beginPath(); g.roundRect ? g.roundRect(6, 10, 244, 44, 12) : g.rect(6, 10, 244, 44); g.fill();
+    g.fillStyle = '#ffe066'; g.font = 'bold 30px Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 33);
+    labelTex.needsUpdate = true;
+  }
   const ringMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 20), ringMat);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; scene.add(ring);
@@ -873,8 +887,12 @@ WF.createView = function (container, quality) {
       ballMesh.position.set(b.p.x, Math.max(0.11, b.p.y), b.p.z);
       ballMesh.rotation.x += dt * 8; ballMesh.rotation.z += dt * 3;
       const ui = match.user.index;
-      if (ui >= 0 && match.players[ui]) { ring.position.set(match.players[ui].p.x, 0.03, match.players[ui].p.z); ring.visible = match.user.enabled; }
-      else ring.visible = false;
+      if (ui >= 0 && match.players[ui]) {
+        const up = match.players[ui];
+        ring.position.set(up.p.x, 0.03, up.p.z); ring.visible = match.user.enabled;
+        labelSprite.position.set(up.p.x, 2.55, up.p.z); labelSprite.visible = match.user.enabled;
+        if (labelFor !== up.id) { labelFor = up.id; setLabel(up.name + ' ' + up.num); }
+      } else { ring.visible = false; labelSprite.visible = false; }
       // camera
       const targetX = b.p.x * 0.75, targetZ = b.p.z * 0.4;
       if (view.cameraMode === 'goal') {
@@ -1417,6 +1435,7 @@ window.addEventListener('load', () => {
   UI.hideLoading();
   if (window.innerHeight > window.innerWidth) setTimeout(() => UI.toast('لف الموبايل بالعرض لأحسن تجربة', 4200), 1200);
   const q = new URLSearchParams(location.search);
+  if (q.get('half')) cfg.halfSeconds = +q.get('half');
   if (q.get('auto') === 'quick') {
     startMatch(makeTeam(+(q.get('h') || 0)), makeTeam(+(q.get('a') || 1)), 'quick');
     const simN = +(q.get('sim') || 0);
