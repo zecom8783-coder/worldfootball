@@ -823,8 +823,8 @@ WF.createView = function (container, quality) {
   const labelCanvas = document.createElement('canvas'); labelCanvas.width = 512; labelCanvas.height = 128;
   const labelTex = new THREE.CanvasTexture(labelCanvas);
   labelTex.minFilter = THREE.LinearFilter;
-  const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false }));
-  labelSprite.scale.set(3.4, 0.85, 1); labelSprite.visible = false; scene.add(labelSprite);
+  const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false, sizeAttenuation: false }));
+  labelSprite.scale.set(0.20, 0.05, 1); labelSprite.visible = false; scene.add(labelSprite);
   let labelFor = -1, labelNum = 0;
   function setLabel(name, num) {
     const g = labelCanvas.getContext('2d');
@@ -906,13 +906,6 @@ WF.createView = function (container, quality) {
         const up = match.players[ui];
         ring.position.set(up.p.x, 0.03, up.p.z); ring.visible = match.user.enabled;
         labelSprite.position.set(up.p.x, 2.45, up.p.z); labelSprite.visible = match.user.enabled;
-        {
-          const d = camera.position.distanceTo(labelSprite.position);
-          const worldH = 2 * Math.tan(camera.fov * Math.PI / 360) * d;
-          const pxW = Math.max(96, Math.min(190, window.innerWidth * 0.42)); // screen width of the label
-          const w = worldH * (pxW / window.innerHeight);
-          labelSprite.scale.set(w, w * 0.25, 1);
-        }
         if (labelFor !== up.id || labelNum !== up.num) { labelFor = up.id; labelNum = up.num; setLabel(up.name, up.num); }
       } else { ring.visible = false; labelSprite.visible = false; }
       // camera
