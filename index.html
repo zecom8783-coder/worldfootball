@@ -281,7 +281,7 @@ WF.createMatch = function (opts) {
     const n = len(dirX, dirZ) || 1;
     b.v.x = (dirX / n) * speed; b.v.z = (dirZ / n) * speed; b.v.y = lift || 0;
     b.p.x = pl.p.x + (dirX / n) * 0.5; b.p.z = pl.p.z + (dirZ / n) * 0.5; b.p.y = 0.16;
-    b.owner = -1; b.lastTouch = pl.id; pl.cool = 0.35;
+    b.owner = -1; b.lastTouch = pl.id; pl.cool = 0.35; pl.ballAng = null;
     m.lastPass = { from: pl.id, team: pl.team, x: b.p.x, z: b.p.z, t: m.clock, offsides: computeOffsides(pl) };
     event('kick', { id: pl.id, speed });
   }
@@ -342,14 +342,27 @@ WF.createMatch = function (opts) {
     event('slide', { id: pl.id });
   }
 
-  function handleBallOwner() {
+  function handleBallOwner(dt) {
     const b = m.ball;
     if (b.owner >= 0) {
       const pl = m.players[b.owner];
-      const lead = 0.55;
-      b.p.x = pl.p.x + Math.sin(pl.facing) * lead; b.p.z = pl.p.z + Math.cos(pl.facing) * lead; b.p.y = 0.11;
+      const sp = len(pl.v.x, pl.v.z);
+      // ball sits closer when walking, pushed further ahead at speed
+      const lead = 0.30 + Math.min(sp, 8.5) * 0.055;
+      // the ball turns behind the player instead of snapping round with him
+      if (pl.ballAng === undefined || pl.ballAng === null) pl.ballAng = pl.facing;
+      let diff = ((pl.facing - pl.ballAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const rate = (5.0 + sp * 0.75) * (dt || 0.016);
+      pl.ballAng += clamp(diff, -rate, rate);
+      b.p.x = pl.p.x + Math.sin(pl.ballAng) * lead; b.p.z = pl.p.z + Math.cos(pl.ballAng) * lead; b.p.y = 0.11;
       b.v.x = pl.v.x; b.v.z = pl.v.z; b.v.y = 0;
-      if (pl.cool > 0) { /* just kicked */ }
+      // a hard turn at full pace lets the ball run away a little
+      if (Math.abs(diff) > 1.6 && sp > 7.0 && rng() < 0.35 * (dt || 0.016)) {
+        b.v.x = Math.sin(pl.ballAng) * sp * 1.5 + (rng() - 0.5) * 3;
+        b.v.z = Math.cos(pl.ballAng) * sp * 1.5 + (rng() - 0.5) * 3;
+        b.owner = -1; b.lastTouch = pl.id; pl.cool = 0.2;
+        event('knockon', { id: pl.id });
+      }
       return;
     }
     // claim possession
@@ -371,7 +384,7 @@ WF.createMatch = function (opts) {
       if (pl.keeper) {
         const gx = -HALF_L * pl.dir;
         const inBox = Math.abs(b.p.x - gx) < F.BOX_L + 1 && Math.abs(b.p.z) < F.BOX_W / 2 + 1;
-        if (b.p.y < 2.4 && inBox) { b.owner = best; b.v.x = b.v.z = b.v.y = 0; pl.holdT = 0; event('save', { id: best }); }
+        if (b.p.y < 2.4 && inBox) { b.owner = best; b.v.x = b.v.z = b.v.y = 0; pl.holdT = 0; pl.ballAng = pl.facing; event('save', { id: best }); }
         return;
       }
       // offside check
@@ -380,7 +393,7 @@ WF.createMatch = function (opts) {
         m.restart = { type: 'free', team: 1 - pl.team, x: clamp(pl.p.x, -HALF_L + 2, HALF_L - 2), z: clamp(pl.p.z, -HALF_W + 2, HALF_W - 2) };
         m.message = 'تسلل'; setPhase('restart', 1.4); m.running = false; m.lastPass = null; return;
       }
-      b.owner = best; b.lastTouch = best; m.lastPass = null;
+      b.owner = best; b.lastTouch = best; m.lastPass = null; m.players[best].ballAng = m.players[best].facing;
     }
   }
 
@@ -432,12 +445,37 @@ WF.createMatch = function (opts) {
     const b = m.ball, gx = -HALF_L * pl.dir;
     if (b.owner === pl.id) {
       pl.holdT = (pl.holdT || 0) + dt;
-      if (pl.holdT > 1.6) {
+      const mates = m.players.filter(p => p.team === pl.team && !p.keeper);
+      const opps = m.players.filter(p => p.team !== pl.team);
+      let short = null, longBall = null;
+      for (const o of mates) {
+        const d = dist(o.p, pl.p);
+        let space = 99, lineBlock = 99;
+        for (const q of opps) {
+          const dd = dist(q.p, o.p); if (dd < space) space = dd;
+          // how close does this opponent sit to the pass line?
+          const vx = o.p.x - pl.p.x, vz = o.p.z - pl.p.z, L = len(vx, vz) || 1;
+          const t = Math.max(0, Math.min(1, ((q.p.x - pl.p.x) * vx + (q.p.z - pl.p.z) * vz) / (L * L)));
+          const px = pl.p.x + vx * t, pz = pl.p.z + vz * t;
+          const dl = dist(q.p, { x: px, z: pz }); if (dl < lineBlock) lineBlock = dl;
+        }
+        if (d < 22 && space > 5 && lineBlock > 2.2 && (!short || space + lineBlock * 0.5 > short.score)) short = { o, d, space, score: space + lineBlock * 0.5 };
+        const fwd = o.p.x * pl.dir;
+        if (d >= 18 && space > 7 && (!longBall || fwd > longBall.fwd)) longBall = { o, d, space, fwd };
+      }
+      // a free man nearby means a quick roll out; otherwise he looks up and holds a beat longer
+      const wait = short ? 0.85 : 1.35;
+      if (pl.holdT > wait) {
         pl.holdT = 0;
-        const target = m.players.filter(p => p.team === pl.team && !p.keeper)
-          .sort((a, c) => (c.p.x * pl.dir) - (a.p.x * pl.dir))[Math.floor(rng() * 4)] || null;
-        if (target) kickBall(pl, target.p.x - pl.p.x + (rng() - 0.5) * 6, target.p.z - pl.p.z + (rng() - 0.5) * 8, 24, 6);
-        else kickBall(pl, pl.dir, (rng() - 0.5) * 0.4, 26, 7);
+        if (short) {
+          const t = short.o;
+          kickBall(pl, t.p.x + t.v.x * 0.35 - pl.p.x, t.p.z + t.v.z * 0.35 - pl.p.z, 15, 0.5);
+        } else if (longBall) {
+          const t = longBall.o;
+          kickBall(pl, t.p.x + t.v.x * 0.5 - pl.p.x, t.p.z + t.v.z * 0.5 - pl.p.z, 26, 6.5);
+        } else {
+          kickBall(pl, pl.dir, (pl.p.z > 0 ? -1 : 1) * 0.55, 27, 7);
+        }
       }
       playerMove(pl, pl.p.x, pl.p.z, dt, false);
       return;
@@ -579,7 +617,7 @@ WF.createMatch = function (opts) {
       }
       if (m.user.enabled) { updateUserSelection(); userControl(dt, input); }
       aiTeam(0, dt); aiTeam(1, dt);
-      handleBallOwner();
+      handleBallOwner(dt);
       physics(dt);
       const total = m.stats[0].poss + m.stats[1].poss;
       if (m.ball.owner >= 0) m.stats[m.players[m.ball.owner].team].poss += dt;
