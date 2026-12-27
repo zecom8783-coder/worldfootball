@@ -104,6 +104,12 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 .offer{margin:10px 0 14px;padding:10px;border:1px solid #2c4270;border-radius:14px;background:#0d1830}
 .offer-t{font-size:14px;color:#9fb3d9;margin-bottom:8px;text-align:center}
 .offer .big{display:block;width:100%;margin:6px 0}
+.tbl-c{font-size:11px;table-layout:fixed}
+.tbl-c th,.tbl-c td{padding:5px 2px;text-align:center;white-space:nowrap}
+.tbl-c .tn{text-align:right;font-weight:700}
+.tbl-c th:first-child,.tbl-c td:first-child{width:16px;color:#7d90b8}
+.tbl-c .tn{width:70px}
+.tbl-c th:nth-child(2),.tbl-c td:nth-child(2){width:70px}
 </style>
 </head>
 <body>
@@ -922,8 +928,8 @@ WF.createView = function (container, quality) {
       if (!match) return;
       const b = match.ball;
       const portrait = camera.aspect < 0.95;
-      camera.position.set(b.p.x * 0.95, portrait ? 19 : 13, b.p.z * 0.35 + (portrait ? 28 : 25));
-      camera.lookAt(b.p.x * 0.98, portrait ? 0.5 : 1.0, b.p.z * 0.45 - (portrait ? 11 : 0));
+      camera.position.set(b.p.x * 0.95, portrait ? 16 : 13, b.p.z * 0.35 + (portrait ? 23 : 25));
+      camera.lookAt(b.p.x * 0.98, portrait ? 0.4 : 1.0, b.p.z * 0.45 - (portrait ? 14 : 0));
     },
     render(dt) {
       if (!match) { renderer.render(scene, camera); return; }
@@ -1410,12 +1416,12 @@ function careerScreen() {
   if (!C) return go('teamselect-career');
   state.career = C;
   const table = C.table.slice().sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
-  const rows = table.map((r, k) => '<tr class="' + (r.i === C.club ? 'me' : '') + '"><td>' + (k + 1) + '</td><td>' + WF.TEAMS[r.i].ar + '</td><td>' + r.p + '</td><td>' + (r.gf - r.ga) + '</td><td><b>' + r.pts + '</b></td></tr>').join('');
+  const rows = table.map((r, k) => '<tr class="' + (r.i === C.club ? 'me' : '') + '"><td>' + (k + 1) + '</td><td class="tn">' + WF.TEAMS[r.i].short + '</td><td>' + r.p + '</td><td>' + r.w + '</td><td>' + r.d + '</td><td>' + r.l + '</td><td>' + r.gf + '</td><td>' + r.ga + '</td><td><b>' + r.pts + '</b></td></tr>').join('');
   const mine = C.fixtures.find(f => !f.played && (f.home === C.club || f.away === C.club));
   const done = C.fixtures.every(f => f.played);
   const pos = table.findIndex(r => r.i === C.club) + 1;
   const s = UI.showScreen('<div class="panel wide"><h2>المسيرة — ' + WF.TEAMS[C.club].ar + ' — موسم ' + C.season + '</h2>' +
-    '<table class="tbl"><thead><tr><th>#</th><th>الفريق</th><th>لعب</th><th>+/-</th><th>ن</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<table class="tbl tbl-c"><thead><tr><th>#</th><th class="tn">الفريق</th><th>لعب</th><th>فاز</th><th>تعادل</th><th>خسر</th><th>له</th><th>عليه</th><th>نقاط</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     (mine && !done ? '<button class="play" id="c-play">العب الجولة ' + mine.round + ' ▶</button>' : '') +
     topScorerLine(C) +
     (done ? '<div class="champ">' + (pos === 1 ? '🏆 بطل الدوري!' : 'أنهيت الموسم في المركز ' + pos) + '</div>' +
