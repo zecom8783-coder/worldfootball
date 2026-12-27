@@ -1011,7 +1011,7 @@ WF.UI = {
     });
   },
 
-  showScreen(html) { const s = $('#screen'); s.innerHTML = html; s.classList.remove('hidden'); },
+  showScreen(html) { const s = $('#screen'); s.innerHTML = html; s.classList.remove('hidden'); return s; },
   hideScreen() { $('#screen').classList.add('hidden'); },
   showHud(v) { $('#hud').classList.toggle('hidden', !v); },
   hideLoading() { $('#loading').classList.add('hidden'); },
