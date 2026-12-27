@@ -72,6 +72,7 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
   pointer-events:none;opacity:0;transition:opacity .16s;z-index:7;text-align:center;padding:0 16px;
   background:radial-gradient(ellipse at center,rgba(4,8,18,.62) 0%,rgba(4,8,18,.30) 42%,rgba(4,8,18,0) 68%)}
 .celebrate.on{opacity:1}
+#hud.celebrating #h-msg.on{opacity:0;transition:none}
 .celebrate .cbig{font-size:56px;font-weight:900;color:#ffd166;letter-spacing:2px;
   text-shadow:0 6px 26px rgba(0,0,0,.85),0 0 40px rgba(255,209,102,.35);animation:cpop .55s cubic-bezier(.2,1.7,.45,1)}
 .celebrate .cname{font-size:21px;font-weight:800;color:#fff;margin-top:8px;text-shadow:0 3px 14px #000}
@@ -1223,8 +1224,13 @@ WF.UI = {
       (name ? '<div class="cname">' + name + '</div>' : '') +
       (team ? '<div class="cteam">' + team + '</div>' : '');
     box.classList.add('on');
+    const hud = document.getElementById('hud');
+    if (hud) hud.classList.add('celebrating');
     clearTimeout(this._celebT);
-    this._celebT = setTimeout(() => box.classList.remove('on'), ms || 2400);
+    this._celebT = setTimeout(() => {
+      box.classList.remove('on');
+      if (hud) hud.classList.remove('celebrating');
+    }, ms || 2400);
   },
 
   toast(text, ms) {
