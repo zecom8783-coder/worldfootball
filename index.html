@@ -52,8 +52,8 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
 .topbar{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:10px;background:rgba(8,13,26,.82);border:1px solid #23345c;
-  border-radius:14px;padding:7px 12px;width:min(86vw,430px);justify-content:space-between;direction:rtl;gap:6px}
-.tb-team{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;flex:1 1 0;min-width:74px;white-space:nowrap;overflow:hidden}
+  border-radius:14px;padding:7px 12px;width:min(93vw,430px);justify-content:space-between;direction:rtl;gap:6px}
+.tb-team{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;letter-spacing:.2px;flex:1 1 0;min-width:86px;white-space:nowrap;overflow:hidden}
 .tb-team span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tb-team b{flex:0 0 auto}
 .tb-clock{flex:0 0 auto}
@@ -820,18 +820,33 @@ WF.createView = function (container, quality) {
     return g;
   }
 
-  const labelCanvas = document.createElement('canvas'); labelCanvas.width = 256; labelCanvas.height = 64;
+  const labelCanvas = document.createElement('canvas'); labelCanvas.width = 512; labelCanvas.height = 128;
   const labelTex = new THREE.CanvasTexture(labelCanvas);
+  labelTex.minFilter = THREE.LinearFilter;
   const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false }));
-  labelSprite.scale.set(4.2, 1.05, 1); labelSprite.visible = false; scene.add(labelSprite);
-  let labelFor = -1;
-  function setLabel(text) {
+  labelSprite.scale.set(3.4, 0.85, 1); labelSprite.visible = false; scene.add(labelSprite);
+  let labelFor = -1, labelNum = 0;
+  function setLabel(name, num) {
     const g = labelCanvas.getContext('2d');
-    g.clearRect(0, 0, 256, 64);
-    g.fillStyle = 'rgba(8,13,26,0.72)';
-    g.beginPath(); g.roundRect ? g.roundRect(6, 10, 244, 44, 12) : g.rect(6, 10, 244, 44); g.fill();
-    g.fillStyle = '#ffe066'; g.font = 'bold 30px Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, 128, 33);
+    g.clearRect(0, 0, 512, 128);
+    // number badge on the right (RTL reading order), name to its left
+    const bx = 458, by = 64, br = 44;
+    g.fillStyle = '#ffe066';
+    g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#111a2e'; g.font = 'bold 52px Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(num), bx, by + 2);
+    // solid pill for the name so nothing shows through it
+    g.font = 'bold 52px Tahoma, Arial'; g.textAlign = 'right';
+    const tw = Math.min(g.measureText(name).width, 350);
+    const padX = 26, pillR = 30;
+    const x2 = bx - br - 14, x1 = x2 - tw - padX * 2;
+    g.fillStyle = 'rgba(8,13,26,0.92)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x1, by - pillR, x2 - x1, pillR * 2, pillR); else g.rect(x1, by - pillR, x2 - x1, pillR * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255,224,102,0.55)'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#ffffff';
+    g.fillText(name, x2 - padX, by + 2);
     labelTex.needsUpdate = true;
   }
   const ringMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -890,8 +905,8 @@ WF.createView = function (container, quality) {
       if (ui >= 0 && match.players[ui]) {
         const up = match.players[ui];
         ring.position.set(up.p.x, 0.03, up.p.z); ring.visible = match.user.enabled;
-        labelSprite.position.set(up.p.x, 2.55, up.p.z); labelSprite.visible = match.user.enabled;
-        if (labelFor !== up.id) { labelFor = up.id; setLabel(up.name + ' ' + up.num); }
+        labelSprite.position.set(up.p.x, 2.45, up.p.z); labelSprite.visible = match.user.enabled;
+        if (labelFor !== up.id || labelNum !== up.num) { labelFor = up.id; labelNum = up.num; setLabel(up.name, up.num); }
       } else { ring.visible = false; labelSprite.visible = false; }
       // camera
       const targetX = b.p.x * 0.75, targetZ = b.p.z * 0.4;
