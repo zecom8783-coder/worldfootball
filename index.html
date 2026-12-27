@@ -68,6 +68,16 @@ select{background:#0e1730;color:#e6edff;border:1px solid #2b3d68;border-radius:1
 @keyframes bump{0%{transform:scale(1)}45%{transform:scale(1.22)}100%{transform:scale(1)}}
 .tb-team b.bump{animation:bump .55s ease;color:#fff}
 .msg.on{opacity:1;transform:translateX(-50%) scale(1)}
+.celebrate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;transition:opacity .16s;z-index:7;text-align:center;padding:0 16px;
+  background:radial-gradient(ellipse at center,rgba(4,8,18,.62) 0%,rgba(4,8,18,.30) 42%,rgba(4,8,18,0) 68%)}
+.celebrate.on{opacity:1}
+.celebrate .cbig{font-size:56px;font-weight:900;color:#ffd166;letter-spacing:2px;
+  text-shadow:0 6px 26px rgba(0,0,0,.85),0 0 40px rgba(255,209,102,.35);animation:cpop .55s cubic-bezier(.2,1.7,.45,1)}
+.celebrate .cname{font-size:21px;font-weight:800;color:#fff;margin-top:8px;text-shadow:0 3px 14px #000}
+.celebrate .cteam{font-size:14px;color:#bcd3ff;margin-top:4px;letter-spacing:.5px}
+@keyframes cpop{0%{transform:scale(.45);opacity:0}62%{transform:scale(1.14)}100%{transform:scale(1);opacity:1}}
+@media (max-width:520px){.celebrate .cbig{font-size:42px}.celebrate .cname{font-size:17px}}
 .icon-btn{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);left:10px;pointer-events:auto;
   width:42px;height:42px;border-radius:12px;border:1px solid #23345c;background:rgba(8,13,26,.85);color:#dbe6ff;font-size:17px}
 .stick{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));right:18px;width:150px;height:150px;border-radius:50%;
@@ -1033,6 +1043,7 @@ WF.UI = {
           '<button class="abtn shoot" data-a="shoot">تسديد</button>' +
         '</div>' +
       '</div>' +
+      '<div id="celebrate" class="celebrate"></div>' +
       '<div id="screen" class="screen"></div>' +
       '<div id="loading" class="screen"><div class="spinner"></div><div class="ltext">جاري التحميل…</div></div>';
     this.bindControls();
@@ -1205,6 +1216,17 @@ WF.UI = {
     s.querySelector('#p-quit').addEventListener('click', onQuit);
   },
 
+  celebrate(big, name, team, ms) {
+    const box = $('#celebrate');
+    if (!box) return;
+    box.innerHTML = '<div class="cbig">' + big + '</div>' +
+      (name ? '<div class="cname">' + name + '</div>' : '') +
+      (team ? '<div class="cteam">' + team + '</div>' : '');
+    box.classList.add('on');
+    clearTimeout(this._celebT);
+    this._celebT = setTimeout(() => box.classList.remove('on'), ms || 2400);
+  },
+
   toast(text, ms) {
     const t = el('<div class="toast">' + text + '</div>');
     document.body.appendChild(t);
@@ -1280,6 +1302,8 @@ function startMatch(home, away, mode, onEnd) {
   state.screen = 'match';
   UI.hideScreen(); UI.showHud(true);
   $('#btn-pause').classList.remove('hidden');
+  state.lastHalf = 1;
+  UI.celebrate('المباراة بدأت', home.ar + ' × ' + away.ar, 'بطولة العالم 2027', 1900);
   sfx.whistle();
 }
 const $ = (s) => document.querySelector(s);
@@ -1530,12 +1554,21 @@ function loop(t) {
         for (const e of m.events) {
           if (e.kind === 'kick') sfx.kick();
           else if (e.kind === 'save') sfx.save();
-          else if (e.kind === 'goal') { sfx.goal(); state.view.cameraMode = 'goal'; setTimeout(() => { if (state.view) state.view.cameraMode = 'broadcast'; }, 2400); }
+          else if (e.kind === 'goal') {
+            sfx.goal(); state.view.cameraMode = 'goal';
+            const tm = m.teams[e.team];
+            UI.celebrate('هدف!', e.scorer || '', e.own ? 'هدف في مرماه — ' + tm.ar : tm.ar, 2600);
+            setTimeout(() => { if (state.view) state.view.cameraMode = 'broadcast'; }, 2400);
+          }
           else if (e.kind === 'foul' || e.kind === 'offside' || e.kind === 'out') sfx.whistle();
         }
         m.events.length = 0;
       }
       if (m.over) endMatch();
+    }
+    if (state.lastHalf !== m.half) {
+      if (state.lastHalf === 1 && m.half === 2) UI.celebrate('نهاية الشوط الأول', m.score[0] + ' - ' + m.score[1], m.teams[0].ar + ' × ' + m.teams[1].ar, 2600);
+      state.lastHalf = m.half;
     }
     UI.hudUpdate(m, clockText(m), m.half === 1 ? 'الشوط الأول' : (m.golden && m.clock > m.halfSeconds ? 'وقت إضافي' : 'الشوط الثاني'));
     if (state.view) state.view.render(dt);
@@ -1575,6 +1608,7 @@ window.addEventListener('load', () => {
     else newCareer(q.get('club') ? Number(q.get('club')) : 0);
   }
   else if (q.get('auto') === 'playnow') { go('playnow'); }
+  else if (q.get('auto') === 'goaltest') { startMatch(makeTeam(0), makeTeam(1), 'quick'); setTimeout(() => { if (state.match) state.match.events.push({ kind: 'goal', team: 0, scorer: 'إبراهيم حسن', own: false }); }, 1200); }
   else if (q.get('auto') === 'result') { startMatch(makeTeam(0), makeTeam(1), 'quick'); state.match.score=[2,1]; state.match.over=true; state.match.clock=90; endMatch(); }
   else go('menu');
   requestAnimationFrame(loop);
