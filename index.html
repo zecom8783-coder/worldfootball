@@ -1540,7 +1540,11 @@ window.addEventListener('load', () => {
   }
   else if (q.get('auto') === 'tour') { go('tournament'); newTournament(0); }
   else if (q.get('auto') === 'league') { go('league'); newLeague(0); }
-  else if (q.get('auto') === 'career') { go('career'); newCareer(q.get('club') ? Number(q.get('club')) : 0); }
+  else if (q.get('auto') === 'career') {
+    const ex = loadCareer();
+    if (ex && !q.get('fresh')) { state.career = ex; careerScreen(); }
+    else newCareer(q.get('club') ? Number(q.get('club')) : 0);
+  }
   else if (q.get('auto') === 'playnow') { go('playnow'); }
   else if (q.get('auto') === 'result') { startMatch(makeTeam(0), makeTeam(1), 'quick'); state.match.score=[2,1]; state.match.over=true; state.match.clock=90; endMatch(); }
   else go('menu');
