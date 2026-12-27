@@ -551,8 +551,25 @@ WF.createMatch = function (opts) {
       return;
     }
     const towardOwnGoal = (b.v.x * pl.dir) > 2 && Math.abs(b.p.x) < HALF_L && Math.abs(b.p.x * pl.dir) > 20;
-    let tz = clamp(b.p.z * 0.8, -3.5, 3.5);
-    let tx = gx - pl.dir * 0.9;
+    // stand on the line from the ball to the middle of the goal, so the near post is covered
+    const toBX = b.p.x - gx, toBZ = b.p.z - 0;
+    const dBall = len(toBX, toBZ) || 1;
+    const off = clamp(dBall * 0.15, 1.0, 5.5);
+    let tx = gx + (toBX / dBall) * off;
+    let tz = clamp((toBZ / dBall) * off, -6.0, 6.0);
+    // a carrier inside the box with a clear sight of goal: come out and make himself big
+    if (b.owner >= 0) {
+      const c = m.players[b.owner];
+      if (c.team !== pl.team) {
+        const cg = len(c.p.x - gx, c.p.z) || 1;
+        const inBox = Math.abs(c.p.x - gx) < F.BOX_L && Math.abs(c.p.z) < F.BOX_W / 2;
+        if (inBox && cg < 13) {
+          const k = clamp(cg * 0.34, 0.9, 3.4);
+          tx = gx + ((c.p.x - gx) / cg) * k;
+          tz = clamp((c.p.z / cg) * k, -6.0, 6.0);
+        }
+      }
+    }
     if (towardOwnGoal) {
       const t = (gx - b.p.x) / (b.v.x || 0.01);
       if (t > 0 && t < 3) tz = clamp(b.p.z + b.v.z * t, -3.6, 3.6);
@@ -567,7 +584,7 @@ WF.createMatch = function (opts) {
     const owner = b.owner >= 0 ? m.players[b.owner] : null;
     const attacking = owner ? owner.team === teamIdx : (b.lastTouch >= 0 ? m.players[b.lastTouch].team === teamIdx : false);
     const dir = teamIdx === 0 ? 1 : -1;
-    const field = teamPlayers.filter(p => !p.keeper && !(m.user.enabled && !m.user.idle && m.user.team === teamIdx && p.id === m.user.index));
+    const field = teamPlayers.filter(p => !p.keeper && !(m.user.enabled && m.user.team === teamIdx && p.id === m.user.index));
     // sort by distance to ball
     field.sort((a, c) => dist(a.p, b.p) - dist(c.p, b.p));
     const chaser = field[0], support = field[1];
@@ -575,17 +592,61 @@ WF.createMatch = function (opts) {
     const pressing = !!(owner && owner.team !== teamIdx);
     const presser = pressing ? field[0] : null;
     const cover = pressing ? field[1] : null;
+    const ownGx = -HALF_L * dir;
+    // the line sits a set depth off our own goal, so the back four stay level with each other
+    const lineDepth = clamp(Math.abs(b.p.x - ownGx) * 0.40, 8, 34);
+    const lineX = ownGx + dir * lineDepth;
+    // when they have the ball, the free man nearest their most advanced player picks him up goal-side
+    let marker = null, markTo = null;
+    if (pressing) {
+      let danger = null, bestD = 1e9;
+      for (const o of m.players) {
+        if (o.team === teamIdx || o.keeper || o === owner) continue;
+        const dg = len(o.p.x - ownGx, o.p.z);
+        if (dg < bestD) { bestD = dg; danger = o; }
+      }
+      if (danger && bestD < 42) {
+        const cand = field.filter(p => p !== presser && p !== cover).sort((a, c) => dist(a.p, danger.p) - dist(c.p, danger.p))[0];
+        if (cand) {
+          const ux = danger.p.x - ownGx, uz = danger.p.z, dl = len(ux, uz) || 1;
+          marker = cand; markTo = { x: danger.p.x - (ux / dl) * 1.6, z: danger.p.z - (uz / dl) * 1.6 };
+        }
+      }
+    }
     for (const pl of teamPlayers) {
       if (pl.keeper) { keeperAI(pl, dt); continue; }
-      if (m.user.enabled && !m.user.idle && m.user.team === teamIdx && pl.id === m.user.index) continue;
+      if (m.user.enabled && m.user.team === teamIdx && pl.id === m.user.index) {
+        // nobody at the controls: his man keeps his shape and only goes for a ball that is close,
+        // so the team is a man short rather than being handed a second full AI player
+        if (!m.user.idle) continue;
+        const f = formationPos(pl);
+        const bp = clamp(b.p.x / HALF_L, -1, 1);
+        let ix = f.x + (attacking ? bp * 9 * dir : bp * 5 * dir), iz = f.z + clamp(b.p.z * 0.35, -8, 8);
+        let sp = false;
+        const db = dist(pl.p, b.p);
+        if (db < 14 && (b.owner < 0 || (owner && owner.team !== teamIdx))) { ix = b.p.x; iz = b.p.z; sp = db < 9; }
+        playerMove(pl, ix, iz, dt, sp);
+        if (owner === pl) {
+          const gx = HALF_L * dir, dGoal = Math.hypot(gx - pl.p.x, 0 - pl.p.z);
+          pl.facing = Math.atan2(gx - pl.p.x, 0 - pl.p.z);
+          if (dGoal < 18 && rng() < dt * 0.9) shoot(pl, 0.7);
+          else if (rng() < dt * 1.2) pass(pl, 0.5);
+        }
+        continue;
+      }
       const f = formationPos(pl);
       const ballPush = clamp(b.p.x / HALF_L, -1, 1);
       let tx = f.x + (attacking ? ballPush * 9 * dir : ballPush * 5 * dir);
       let tz = f.z + clamp(b.p.z * 0.35, -8, 8) * (attacking ? 0.5 : 1);
+      // defenders keep the line: nobody drops deeper than the deepest man by more than a few metres
+      if (pressing && pl.role !== 'GK' && pl.role !== 'ST' && pl.role !== 'RW' && pl.role !== 'LW' && pl.role !== 'RM' && pl.role !== 'LM' && pl.role !== 'CM' && pl.role !== 'DM') {
+        tx = clamp(tx, lineX - dir * 3.5, lineX + dir * 3.5);
+      }
       tx = clamp(tx, -HALF_L + 2, HALF_L - 2); tz = clamp(tz, -HALF_W + 2, HALF_W - 2);
       let sprint = false;
       if (pl === chaser) { tx = b.p.x + b.v.x * 0.25; tz = b.p.z + b.v.z * 0.25; sprint = true; }
       else if (pl === support) { tx = lerp(f.x, b.p.x, 0.35); tz = lerp(f.z, b.p.z, 0.45); sprint = true; }
+      if (pl === marker && markTo) { tx = markTo.x; tz = markTo.z; sprint = true; }
       if (pl === cover && owner) {
         const ownGx = -HALF_L * dir;
         tx = lerp(owner.p.x + owner.v.x * 0.3, ownGx, 0.32);
@@ -599,13 +660,14 @@ WF.createMatch = function (opts) {
         let pressure = 1e9;
         for (const o of m.players) if (o.team !== teamIdx) pressure = Math.min(pressure, dist(o.p, pl.p));
         pl.facing = Math.atan2(gx - pl.p.x, gz - pl.p.z);
-        if (dGoal < 22 && pressure > 1.2 && rng() < dt * 1.7) shoot(pl, 0.55 + rng() * 0.45);
-        else if (dGoal < 14 && rng() < dt * 1.0) shoot(pl, 0.8);
+        if (dGoal < 24 && pressure > 1.0 && rng() < dt * 2.4) shoot(pl, 0.55 + rng() * 0.45);
+        else if (dGoal < 15 && rng() < dt * 1.6) shoot(pl, 0.85);
+        else if (dGoal < 30 && pressure > 4 && rng() < dt * 0.7) shoot(pl, 0.9);
         else if (pressure < 2.4 && rng() < dt * 1.8) pass(pl, 0.6);
         else if (rng() < dt * 0.3) pass(pl, 0.5);
       }
       // tackle attempt by defenders
-      if (owner && owner.team !== teamIdx && dist(pl.p, owner.p) < 1.9 && rng() < dt * 0.55) {
+      if (owner && owner.team !== teamIdx && dist(pl.p, owner.p) < 2.0 && rng() < dt * 0.75) {
         if (rng() < 0.66) { b.owner = -1; b.v.x = (rng() - 0.5) * 6; b.v.z = (rng() - 0.5) * 6; b.lastTouch = pl.id; pl.cool = 0.2; }
         else { tackle(pl); m.stats[teamIdx].fouls++; foul(teamIdx, pl.p.x, pl.p.z); }
       }
