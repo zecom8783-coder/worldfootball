@@ -880,8 +880,8 @@ WF.createView = function (container, quality) {
       if (!match) return;
       const b = match.ball;
       const portrait = camera.aspect < 0.95;
-      camera.position.set(b.p.x * 0.95, portrait ? 30 : 13, b.p.z * 0.35 + (portrait ? 44 : 25));
-      camera.lookAt(b.p.x * 0.98, 1.0, b.p.z * 0.45);
+      camera.position.set(b.p.x * 0.95, portrait ? 19 : 13, b.p.z * 0.35 + (portrait ? 28 : 25));
+      camera.lookAt(b.p.x * 0.98, portrait ? 0.5 : 1.0, b.p.z * 0.45 - (portrait ? 11 : 0));
     },
     render(dt) {
       if (!match) { renderer.render(scene, camera); return; }
