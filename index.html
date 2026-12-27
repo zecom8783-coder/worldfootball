@@ -725,7 +725,7 @@ function makeAdTexture(text, bg, fg) {
   g.fillStyle = bg; g.fillRect(0, 0, 512, 64);
   g.fillStyle = fg; g.font = 'bold 34px Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 256, 34);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; 
   return t;
 }
 
@@ -780,10 +780,10 @@ WF.createView = function (container, quality) {
     roof.position.set(s.x, standH - 0.7, s.z); roof.rotation.y = s.ry; scene.add(roof);
   }
   // ad boards
-  const adTexts = [['WORLD FOOTBALL 2027', '#0b1b3a', '#ffffff'], ['حضوري جلوبال', '#8e1b1b', '#ffe9a8'], ['ZEKO', '#101820', '#4be1c0'], ['GLOBAL CUP', '#123', '#ffd166']];
+  const adTexts = [['WORLD FOOTBALL 2027', '#0b1b3a', '#ffffff'], ['كأس العالم 2027', '#8e1b1b', '#ffe9a8'], ['ZEKO', '#101820', '#4be1c0'], ['GLOBAL CUP', '#123', '#ffd166']];
   for (let i = 0; i < 4; i++) {
     const [txt, bg, fg] = adTexts[i];
-    const tx = makeAdTexture(txt, bg, fg); tx.repeat.x = -1; tx.offset.x = 1;
+    const tx = makeAdTexture(txt, bg, fg);
     const mat = new THREE.MeshLambertMaterial({ map: tx });
     const len = i < 2 ? F.L + 6 : F.W + 6;
     const board = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.4), mat);
@@ -792,6 +792,10 @@ WF.createView = function (container, quality) {
     if (i === 2) { board.position.set(-(F.L / 2 + 3), 0.7, 0); board.rotation.y = Math.PI / 2; }
     if (i === 3) { board.position.set((F.L / 2 + 3), 0.7, 0); board.rotation.y = -Math.PI / 2; }
     scene.add(board);
+  }
+  if (location.search.indexOf('boarddebug') >= 0) {
+    camera.position.set(0, 1.6, -(F.W / 2 + 3) + 14);
+    camera.lookAt(0, 0.9, -(F.W / 2 + 3));
   }
   // floodlights
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
